@@ -59,6 +59,11 @@ body:not(.in) header,body:not(.in) main{display:none}
 #lf .logo{width:120px;height:120px;object-fit:contain;display:block;margin:0 auto 4px}
 #lf h1{font-size:15px;margin:0 0 4px;text-align:center;line-height:1.4}
 #lerr{color:var(--bad);font-size:13px;margin:0;min-height:1.2em}
+.pg{border:1px solid var(--line);border-radius:6px;padding:10px;margin-top:10px;background:var(--bg)}
+.th{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.th>div{position:relative;width:104px;height:78px}
+.th img{width:100%;height:100%;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
+.th button{position:absolute;top:2px;right:2px;padding:0 7px;line-height:20px;font-size:14px;background:var(--bad);border-color:var(--bad);color:#fff}
 .kop{text-align:center;font-size:13px;line-height:1.4;margin-bottom:10px}
 .kop h3{margin:10px 0 2px;font-size:14px;text-decoration:underline}
 table.rk{min-width:1500px}
@@ -218,6 +223,11 @@ table.rb{min-width:560px}
   <textarea id="lx" rows="24" style="margin-top:12px;font-family:inherit" aria-label="Isi laporan"></textarea>
   <div class="actions" style="margin-top:10px"><button id="lcopy">Salin laporan</button><button class="ghost" id="lwa">Kirim lewat WhatsApp</button></div>
   <p class="note" style="margin-bottom:0">Angka dihitung otomatis dari data yang sudah disimpan di Entri Harian. Teks boleh diubah sebelum dikirim. Mengganti tanggal, salam, atau nama akan membuat teks disusun ulang.</p></div>
+  <div class="card"><h2>Laporan bergambar (PDF)</h2>
+  <p class="note" style="margin-top:0">PDF berisi sampul (memakai tanggal laporan di atas), halaman Giat Turjawali, halaman kegiatan, dan halaman penutup. Tiap halaman kegiatan memuat judul yang Anda ketik dan maksimal 4 foto.</p>
+  <div class="actions"><label>Nama Dirlantas (di sampul)<input id="ld" style="min-width:340px"></label></div>
+  <div id="pgs"></div>
+  <div class="actions" style="margin-top:12px"><button class="ghost" id="pgadd">+ Tambah halaman kegiatan</button><button id="pgmk">Buat PDF</button><span id="pgst" style="font-size:13px;color:var(--muted)"></span></div></div>
 </section>
 <p class="note">Data tersimpan di database dan hanya dapat dibuka setelah login.</p>
 </main>
@@ -345,6 +355,48 @@ $("#lcopy").addEventListener("click",function(){var t=$("#lx");function ok(){toa
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(ok,function(){t.select();try{document.execCommand("copy");ok()}catch(e){toast("Salin manual dari kotak teks")}});
 else{t.select();try{document.execCommand("copy");ok()}catch(e){toast("Salin manual dari kotak teks")}}});
 $("#lwa").addEventListener("click",function(){window.open("https://wa.me/?text="+encodeURIComponent($("#lx").value),"_blank","noopener")});
+var PG=[{t:"",f:[]}],MAXF=4;
+function renderPG(){var h="";PG.forEach(function(p,i){
+h+='<div class="pg"><b>Halaman kegiatan '+(i+1)+'</b><label style="margin-top:6px">Judul kegiatan<textarea rows="2" data-pt="'+i+'" placeholder="Contoh: PATROLI DAN PANTAU ARUS DI RUAS TOL PEKBANG GT SEI PINANG">'+esc(p.t)+'</textarea></label>'
++'<div class="th">'+p.f.map(function(f,j){return'<div><img src="'+f.u+'" alt="Foto '+(j+1)+'"><button data-pr="'+i+'.'+j+'" aria-label="Hapus foto">&times;</button></div>'}).join("")+'</div>'
++'<div class="actions" style="margin-top:8px">'+(p.f.length<MAXF?'<label>Tambah foto (maks. '+MAXF+')<input type="file" accept="image/*" multiple data-pf="'+i+'"></label>':'<span class="note" style="margin:0">Sudah '+MAXF+' foto (maksimal)</span>')+(PG.length>1?'<button class="ghost sm" data-pd="'+i+'">Hapus halaman</button>':'')+'</div></div>'});
+$("#pgs").innerHTML=h}
+function lad(u){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=rej;i.src=u})}
+function tplData(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u);return r.blob()}).then(function(b){return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(b)})})}
+function crop(img,w,h){var s=2.2,c=document.createElement("canvas");c.width=Math.round(w*s);c.height=Math.round(h*s);var x=c.getContext("2d"),k=Math.max(c.width/img.width,c.height/img.height),dw=img.width*k,dh=img.height*k;x.drawImage(img,(c.width-dw)/2,(c.height-dh)/2,dw,dh);return c.toDataURL("image/jpeg",0.82)}
+function cells(n){var X=132,Y=97.6,W=704.4,H=333.4,g=5,hw=(W-g)/2,hh=(H-g)/2;
+if(n===1)return[[X,Y,W,H]];if(n===2)return[[X,Y,hw,H],[X+hw+g,Y,hw,H]];
+if(n===3)return[[X,Y,W,hh],[X,Y+hh+g,hw,hh],[X+hw+g,Y+hh+g,hw,hh]];
+return[[X,Y,hw,hh],[X+hw+g,Y,hw,hh],[X,Y+hh+g,hw,hh],[X+hw+g,Y+hh+g,hw,hh]]}
+function buildLap(){var dt=$("#lt").value;if(!dt)return Promise.reject(new Error("tanggal"));var p=dt.split("-"),ds=HARI[new Date(+p[0],+p[1]-1,+p[2]).getDay()].toUpperCase()+", "+tgl(dt),nm=$("#ld").value.trim();
+return lib(JSP).then(function(){return Promise.all([tplData("tpl-cover.jpg"),tplData("tpl-turjawali.jpg"),tplData("tpl-giat.jpg"),tplData("tpl-akhir.jpg")])}).then(function(T){
+var J=window.jspdf.jsPDF,doc=new J({orientation:"landscape",unit:"pt",format:[960,540]}),W=960,H=540;
+doc.addImage(T[0],"JPEG",0,0,W,H,"c0");
+doc.setFont("helvetica","bold");doc.setTextColor(255,255,255);doc.setFontSize(22);doc.text(ds,431,402,{align:"center"});
+var fs=9;doc.setFontSize(fs);while(fs>5&&doc.getTextWidth(nm)>256){fs-=0.5;doc.setFontSize(fs)}
+doc.setTextColor(0,0,0);doc.text(nm,817.4,491.5,{align:"center"});doc.setFontSize(9);doc.text("DIRLANTAS POLDA RIAU",817.4,503.5,{align:"center"});
+doc.addPage();doc.addImage(T[1],"JPEG",0,0,W,H,"c1");
+var chain=Promise.resolve();
+PG.forEach(function(pg){chain=chain.then(function(){return Promise.all(pg.f.map(function(f){return lad(f.u)}))}).then(function(ims){
+doc.addPage();doc.addImage(T[2],"JPEG",0,0,W,H,"c2");
+var t=pg.t.trim().toUpperCase(),sz=18,ln;doc.setFont("helvetica","bold");
+do{doc.setFontSize(sz);ln=doc.splitTextToSize(t,430);sz-=1}while(ln.length>2&&sz>=11);
+doc.setTextColor(255,255,255);doc.setDrawColor(0,0,0);doc.setLineWidth(Math.max(0.4,(sz+1)*0.05));
+ln.slice(0,3).forEach(function(l,i){doc.text(l,276,43+i*22,{renderingMode:"fillThenStroke"})});
+var cs=cells(ims.length);ims.forEach(function(im,i){var c=cs[i];doc.addImage(crop(im,c[2],c[3]),"JPEG",c[0],c[1],c[2],c[3])})})});
+return chain.then(function(){doc.addPage();doc.addImage(T[3],"JPEG",0,0,W,H,"c3");return doc.output("arraybuffer")})})}
+function savePdf(buf,fn){var bl=new Blob([buf],{type:"application/pdf"}),u=URL.createObjectURL(bl),a=document.createElement("a");a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}
+$("#ld").value=(function(){try{return localStorage.getItem("dirlantas-nama")}catch(e){return null}})()||"KOMBES POL GATHUT BOWO SUPRIYONO,S.H., S.I.K., M.Si";
+$("#ld").addEventListener("input",function(){try{localStorage.setItem("dirlantas-nama",$("#ld").value)}catch(e){}});
+$("#pgs").addEventListener("input",function(e){var i=e.target.dataset.pt;if(i!==undefined)PG[+i].t=e.target.value});
+$("#pgs").addEventListener("change",function(e){var el=e.target,i=el.dataset.pf;if(i===undefined)return;var p=PG[+i],room=MAXF-p.f.length;[].slice.call(el.files,0,room).forEach(function(f){p.f.push({u:URL.createObjectURL(f)})});renderPG()});
+$("#pgs").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+if(b.dataset.pr){var a=b.dataset.pr.split(".");URL.revokeObjectURL(PG[+a[0]].f[+a[1]].u);PG[+a[0]].f.splice(+a[1],1);renderPG()}
+else if(b.dataset.pd){PG[+b.dataset.pd].f.forEach(function(f){URL.revokeObjectURL(f.u)});PG.splice(+b.dataset.pd,1);renderPG()}});
+$("#pgadd").addEventListener("click",function(){PG.push({t:"",f:[]});renderPG()});
+$("#pgmk").addEventListener("click",function(){var st=$("#pgst");st.textContent="Membuat PDF...";$("#pgmk").disabled=true;
+buildLap().then(function(buf){var p=$("#lt").value.split("-");savePdf(buf,"LAPHAR_GIAT_SAT_PJR_"+p[2]+"-"+p[1]+"-"+p[0]+".pdf");st.textContent="PDF dibuat dan diunduh";toast("PDF dibuat")}).catch(function(){st.textContent="Gagal membuat PDF. Pastikan file tpl-*.jpg sudah ada di repositori dan internet aktif.";toast("Gagal membuat PDF")}).then(function(){$("#pgmk").disabled=false})});
+renderPG();
 var DIRTY=false,HAS=false;
 function markDirty(){DIRTY=true;var s=0;document.querySelectorAll("#ex input").forEach(function(x){s+=+x.value||0});$("#et").textContent=s;var es=$("#estat");es.textContent="Ada perubahan yang belum disimpan";es.style.color="var(--bad)"}
 function saveE(){var dt=$("#ed").value,j=$("#ej").value;if(!dt||!sb)return;var di=+dt.slice(8)-1,ym=dt.slice(0,7),up=[],del=[],ins=[].slice.call(document.querySelectorAll("#ex input"));
