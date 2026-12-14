@@ -83,6 +83,7 @@ table.rb{min-width:560px}
   <p><span id="uem"></span> · <button class="ghost sm" id="logout" style="color:var(--brand-ink);border-color:var(--brand-ink)">Keluar</button></p>
   <nav>
     <a href="#entri" data-v="entri">Entri Harian</a>
+    <a href="#laporan" data-v="laporan">Laporan Pimpinan</a>
     
     
     <a href="#rekap" data-v="rekap">Rekap Harian</a>
@@ -200,15 +201,24 @@ table.rb{min-width:560px}
     <div id="wcsv"></div>
   </div>
 </section>
+<section class="view" id="v-laporan">
+  <div class="card"><h2>Laporan harian untuk pimpinan</h2>
+  <div class="actions">
+    <label>Tanggal laporan<input type="date" id="lt"></label>
+    <label>Salam<select id="ls"><option>pagi</option><option>siang</option><option>sore</option><option>malam</option></select></label>
+    <label>Nama Kasat<input id="ln" style="min-width:260px"></label>
+  </div>
+  <textarea id="lx" rows="24" style="margin-top:12px;font-family:inherit" aria-label="Isi laporan"></textarea>
+  <div class="actions" style="margin-top:10px"><button id="lcopy">Salin laporan</button><button class="ghost" id="lwa">Kirim lewat WhatsApp</button></div>
+  <p class="note" style="margin-bottom:0">Angka dihitung otomatis dari data yang sudah disimpan di Entri Harian. Teks boleh diubah sebelum dikirim. Mengganti tanggal, salam, atau nama akan membuat teks disusun ulang.</p></div>
+</section>
 <p class="note">Data tersimpan di database dan hanya dapat dibuka setelah login.</p>
 </main>
 <div hidden><button id="expm"></button><button id="expb"></button><button id="exps"></button><button id="expt"></button><button id="expw"></button></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
 <script>
-// ===== ISI DUA BARIS INI DENGAN DATA DARI PROYEK SUPABASE ANDA =====
-var SUPA_URL="https://jvmlwkuiyonxmtdkbuxi.supabase.co",SUPA_KEY="sb_publishable_5Xxo_5J7QltYEg0DiiYHXg_EwfHp20P";
-// ====================================================================
 (function(){
 var KEY="turjawali-laka-v2",D;
 function EMPTY(){return{t:[],l:[],m:{}}}
@@ -240,7 +250,7 @@ function bars(el,map){var k=Object.keys(map),mx=Math.max.apply(null,k.map(functi
 $(el).innerHTML=k.length?k.map(function(x){return '<div class="bar"><span>'+esc(x)+'</span><i style="width:'+(map[x]/mx*100)+'%"></i><b>'+map[x]+'</b></div>'}).join(""):'<div class="empty">Belum ada data.</div>'}
 function count(a,f){var m={};a.forEach(function(r){var k=f(r);m[k]=(m[k]||0)+1});return m}
 function sum(a,f){return a.reduce(function(s,r){return s+(+r[f]||0)},0)}
-function render(){renderM();renderB();renderD();renderS();renderT();renderW();renderSR();return;
+function render(){renderM();renderB();renderD();renderS();renderT();renderW();renderSR();renderL();return;
 $("#stats").innerHTML=[
 ["Kegiatan Turjawali",D.t.length,""],["Pelanggaran ditindak",sum(D.t,"tilang"),""],["Kejadian laka",D.l.length,""],
 ["Meninggal dunia",sum(D.l,"md"),"md"],["Luka berat",sum(D.l,"lb"),""],["Luka ringan",sum(D.l,"lr"),""],["Kerugian materiil",rp(sum(D.l,"rugi")),""]
@@ -267,7 +277,7 @@ var csv=[h.join(",")].concat(a.map(function(r){return h.map(function(k){return '
 $("#csvbox")&&$("#csvbox").remove();var ta=document.createElement("textarea");ta.id="csvbox";ta.value=csv;ta.rows=6;ta.setAttribute("aria-label","Hasil ekspor CSV");b.closest(".card").appendChild(ta);ta.select();
 try{document.execCommand("copy");toast("CSV disalin ke papan klip")}catch(x){toast("Salin CSV dari kotak di bawah")}}
 if(b.id==="reset"){if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Klik lagi untuk menghapus semua data";setTimeout(function(){b.dataset.c="";b.textContent="Kosongkan semua data"},4000);return}b.dataset.c="";b.textContent="Kosongkan semua data";D=EMPTY();save();render();toast("Semua data dikosongkan")}});
-function route(){var v=(location.hash||"#entri").slice(1);if(["entri","rekap","mingguan","bulanan","semester","tahunan"].indexOf(v)<0)v="entri";
+function route(){var v=(location.hash||"#entri").slice(1);if(["entri","laporan","rekap","mingguan","bulanan","semester","tahunan"].indexOf(v)<0)v="entri";
 document.querySelectorAll(".view").forEach(function(s){s.classList.toggle("on",s.id==="v-"+v)});
 document.querySelectorAll("nav a").forEach(function(a){a.classList.toggle("on",a.dataset.v===v)})}
 function renderM(){var ym=$("#mb").value;if(!ym)return;var j=$("#mj").value,n=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate(),d;
@@ -312,6 +322,23 @@ function secs(id){var v=$(id).value;return v?SECS.filter(function(x){return x[1]
 function sl(id,x){return $(id).value?x[0].replace(/^[A-E]\. /,""):x[0]}
 function jp(id){var v=$(id).value;return v?v.toUpperCase()+" - ":""}
 $("#wj").addEventListener("change",renderW);$("#bj").addEventListener("change",renderB);$("#smj").addEventListener("change",renderS);$("#thj").addEventListener("change",renderT);
+var HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+function renderL(){var dt=$("#lt").value;if(!dt)return;var p=dt.split("-"),ym=dt.slice(0,7),d=+p[2];
+function g(j,k){return k?dsum(j,ym,k,d,d):ROWS(j).reduce(function(s,r){return r.k?s+dsum(j,ym,r.k,d,d):s},0)}
+var hr=HARI[new Date(+p[0],+p[1]-1,d).getDay()],nm=$("#ln").value.trim();
+$("#lx").value=["PJR RIAU HADIR","","Kepada Yth.","DIRLANTAS POLDA RIAU","","Selamat "+$("#ls").value+" Komandan mohon ijin mengirimkan :","Laporan Hasil Kegiatan Sat PJR Polda Riau","\u2705 Pada :","\u25B6\uFE0F Hari : "+hr,"\u25B6\uFE0F Tanggal : "+tgl(dt),"",
+"\u25B6\uFE0F Pengaturan   : "+g("Pengaturan")+" Giat","\u25B6\uFE0F Penjagaan     : "+g("Penjagaan")+" Giat","\uD83D\uDE93 Patroli           : "+g("Patroli")+" Giat","\uD83D\uDE93 Pengawalan  : "+g("Pengawalan")+" Giat",
+"* VVIP                : "+g("Pengawalan","VVIP")+" Giat","* VIP                  : "+g("Pengawalan","VIP")+" Giat","* Pelayanan       : "+g("Pengawalan","Yanmas")+" Giat","",
+"Demikian di laporkan untuk menjadi periksa.","Terimakasih","","Hormat Kami","Kasat PJR Ditlantas Polda Riau","",nm].join("\n")}
+(function(){var n="AKBP EKO BASKARA SAPUTRA, S.I.K",h=new Date().getHours();try{n=localStorage.getItem("kasat-nama")||n}catch(e){}
+$("#ln").value=n;$("#lt").value=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$("#ls").value=h<11?"pagi":h<15?"siang":h<18?"sore":"malam"})();
+$("#lt").addEventListener("change",renderL);$("#ls").addEventListener("change",renderL);
+$("#ln").addEventListener("input",function(){try{localStorage.setItem("kasat-nama",$("#ln").value)}catch(e){}renderL()});
+$("#lcopy").addEventListener("click",function(){var t=$("#lx");function ok(){toast("Laporan disalin")}
+if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(ok,function(){t.select();try{document.execCommand("copy");ok()}catch(e){toast("Salin manual dari kotak teks")}});
+else{t.select();try{document.execCommand("copy");ok()}catch(e){toast("Salin manual dari kotak teks")}}});
+$("#lwa").addEventListener("click",function(){window.open("https://wa.me/?text="+encodeURIComponent($("#lx").value),"_blank","noopener")});
 var DIRTY=false,HAS=false;
 function markDirty(){DIRTY=true;var s=0;document.querySelectorAll("#ex input").forEach(function(x){s+=+x.value||0});$("#et").textContent=s;var es=$("#estat");es.textContent="Ada perubahan yang belum disimpan";es.style.color="var(--bad)"}
 function saveE(){var dt=$("#ed").value,j=$("#ej").value;if(!dt||!sb)return;var di=+dt.slice(8)-1,ym=dt.slice(0,7),up=[],del=[],ins=[].slice.call(document.querySelectorAll("#ex input"));
@@ -412,13 +439,23 @@ function pg(){return sb.from("entri").select("tanggal,jenis,satuan,jumlah").orde
 r.data.forEach(function(x){var k=x.jenis+"|"+x.tanggal.slice(0,7)+"|"+x.satuan,a=m[k]||(m[k]=[]);for(var i=a.length;i<31;i++)a.push("");a[+x.tanggal.slice(8)-1]=x.jumlah});
 if(r.data.length===step){from+=step;return pg()}})}
 return pg().then(function(){D=EMPTY();D.m=m})}
-function enter(ses){$("#uem").textContent=ses.user.email;loadAll().then(function(){document.body.classList.add("in");render();window.scrollTo(0,0)}).catch(function(){lerr("Login berhasil, tetapi data gagal dimuat. Pastikan skrip SQL sudah dijalankan.")})}
+function enter(ses){$("#uem").textContent=ses.user.email;loadAll().then(function(){document.body.classList.add("in");render();window.scrollTo(0,0)}).catch(function(e){lerr("Login berhasil, tetapi data gagal dimuat"+(e&&e.message?" ("+e.message+")":"")+". Pastikan skrip SQL sudah dijalankan.")})}
 function leave(){document.body.classList.remove("in");D=EMPTY();$("#lp").value="";render()}
-$("#lf").addEventListener("submit",function(e){e.preventDefault();lerr("");if(!sb){lerr("Konfigurasi Supabase belum diisi di index.html");return}
-sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lp").value}).then(function(r){if(r.error){lerr("Email atau kata sandi salah");return}enter(r.data.session)}).catch(function(){lerr("Tidak dapat terhubung. Periksa koneksi internet")})});
+$("#lf").addEventListener("submit",function(e){e.preventDefault();lerr("");if(!sb){lerr(CFGERR||"Aplikasi belum siap. Muat ulang halaman (Ctrl+F5)");return}
+sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lp").value}).then(function(r){if(r.error){lerr(/invalid login/i.test(r.error.message)?"Email atau kata sandi salah":"Gagal masuk: "+r.error.message);return}enter(r.data.session)}).catch(function(){lerr("Tidak dapat terhubung. Periksa koneksi internet")})});
 $("#logout").addEventListener("click",function(){if(sb)sb.auth.signOut().then(leave);else leave()});
-if(typeof supabase!=="undefined"&&SUPA_URL.indexOf("ISI_")!==0){sb=supabase.createClient(SUPA_URL,SUPA_KEY);sb.auth.getSession().then(function(r){if(r.data&&r.data.session)enter(r.data.session)})}else lerr("Konfigurasi Supabase belum diisi. Ikuti panduan pemasangan.");
-window.addEventListener("hashchange",function(){route();renderB();renderD();renderS();renderT();renderW();renderM();renderSR()});route();render();
+var CFGERR="";
+function startAuth(){var u=typeof SUPA_URL==="undefined"?null:String(SUPA_URL).trim(),k=typeof SUPA_KEY==="undefined"?"":String(SUPA_KEY).trim();
+if(u===null)CFGERR="File config.js tidak ditemukan. Unggah config.js ke repositori, satu folder dengan index.html.";
+else if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(u))CFGERR="SUPA_URL di config.js belum benar. Bentuknya https://xxxx.supabase.co";
+else if(/^sb_secret_/.test(k))CFGERR="Itu kunci RAHASIA. Pakai kunci anon (eyJ...) atau publishable (sb_publishable_...).";
+else if(k.length<20||/^ISI_/.test(k))CFGERR="SUPA_KEY di config.js belum diisi dengan benar.";
+else{try{if(JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).role==="service_role")CFGERR="Itu kunci service_role (rahasia). Pakai kunci anon."}catch(e){}}
+if(CFGERR){lerr(CFGERR);return}
+sb=supabase.createClient(u,k);sb.auth.getSession().then(function(r){if(r.data&&r.data.session)enter(r.data.session)})}
+if(typeof supabase!=="undefined")startAuth();
+else{var sc=document.createElement("script");sc.src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";sc.onload=startAuth;sc.onerror=function(){lerr("Pustaka Supabase gagal dimuat. Periksa koneksi internet atau pemblokir iklan lalu muat ulang.")};document.head.appendChild(sc)}
+window.addEventListener("hashchange",function(){route();renderB();renderD();renderS();renderT();renderW();renderM();renderSR();renderL()});route();render();
 })();
 </script>
 </body>
