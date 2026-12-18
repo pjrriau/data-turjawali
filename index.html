@@ -101,6 +101,7 @@ table.rb{min-width:560px}
     <a href="#rekap" data-v="rekap">Rekap Harian</a>
     <a href="#mingguan" data-v="mingguan">Rekap Mingguan</a>
     <a href="#bulanan" data-v="bulanan">Rekap Bulanan</a>
+    <a href="#lapbulanan" data-v="lapbulanan">Laporan Bulanan</a>
     <a href="#semester" data-v="semester">Rekap Semester</a>
     <a href="#tahunan" data-v="tahunan">Rekap Tahunan</a>
   </nav>
@@ -230,6 +231,35 @@ table.rb{min-width:560px}
   <div class="actions" style="margin-top:12px"><button class="ghost" id="pgadd">+ Tambah halaman kegiatan</button><button id="pgmk">Buat PDF</button><span id="pgst" style="font-size:13px;color:var(--muted)"></span></div></div>
 </section>
 <p class="note">Data tersimpan di database dan hanya dapat dibuka setelah login.</p>
+<section class="view" id="v-lapbulanan">
+  <div class="card"><h2>Laporan Bulanan Sat PJR Ditlantas Polda Riau</h2>
+    <div class="actions">
+      <label>Bulan laporan<input type="month" id="lb-bulan"></label>
+      <button id="lb-refresh">Perbarui pratinjau</button>
+      <button id="lb-word">Unduh Word</button>
+      <button class="ghost" id="lb-pdf">Cetak / Simpan PDF</button>
+    </div>
+    <p class="note">Bulan otomatis mengikuti kalender saat halaman dibuka. Angka kegiatan dibaca dari Rekap Bulanan/Entri Harian. Pilih bulan lain untuk membuat laporan periode sebelumnya.</p>
+  </div>
+  <div class="card"><h2>Data pendukung laporan</h2>
+    <p class="note" style="margin-top:0">Isi keterangan yang tidak tersedia pada rekap angka. Isian disimpan pada perangkat/browser ini untuk setiap bulan.</p>
+    <form id="lb-form">
+      <label class="wide">Bidang pembinaan / kegiatan pembinaan<textarea name="pembinaan" rows="2" placeholder="Uraian kegiatan pembinaan..."></textarea></label>
+      <label class="wide">Bidang kerja sama<textarea name="kerjasama" rows="3" placeholder="Contoh: kerja sama dengan PT PHR, Hutama Karya, dan instansi terkait..."></textarea></label>
+      <label class="wide">Rekayasa lalu lintas<textarea name="rekayasa" rows="2" placeholder="Uraian rekayasa lalu lintas..."></textarea></label>
+      <label class="wide">Dikmas Lantas<textarea name="dikmas" rows="2" placeholder="Uraian pendidikan masyarakat lalu lintas..."></textarea></label>
+      <label class="wide">Gangguan Kamtibmas / kejadian menonjol<textarea name="gangguan" rows="2" placeholder="Uraian gangguan atau kejadian menonjol..."></textarea></label>
+      <label class="wide">Kendala pelaksanaan tugas<textarea name="kendala" rows="3" placeholder="Kendala personel, sarana prasarana, dan operasional..."></textarea></label>
+      <label class="wide">Kesimpulan<textarea name="kesimpulan" rows="2"></textarea></label>
+      <label class="wide">Saran<textarea name="saran" rows="2"></textarea></label>
+      <label>Nama pejabat penandatangan<input name="pejabat" value="EKO BASKARA SAPUTRA, S.I.K."></label>
+      <label>Pangkat / NRP<input name="pangkat" value="AKBP NRP 82071456"></label>
+      <label>Tanggal laporan<input name="tanggal" placeholder="Contoh: 2 Januari 2027"></label>
+      <div class="actions wide"><button type="submit">Simpan data pendukung</button><span id="lb-status" class="note"></span></div>
+    </form>
+  </div>
+  <div class="card"><h2>Pratinjau laporan</h2><div id="lb-preview" class="tw"></div></div>
+</section>
 </main>
 <div hidden><button id="expm"></button><button id="expb"></button><button id="exps"></button><button id="expt"></button><button id="expw"></button></div>
 <div class="toast" id="toast" role="status"></div>
@@ -266,7 +296,7 @@ function bars(el,map){var k=Object.keys(map),mx=Math.max.apply(null,k.map(functi
 $(el).innerHTML=k.length?k.map(function(x){return '<div class="bar"><span>'+esc(x)+'</span><i style="width:'+(map[x]/mx*100)+'%"></i><b>'+map[x]+'</b></div>'}).join(""):'<div class="empty">Belum ada data.</div>'}
 function count(a,f){var m={};a.forEach(function(r){var k=f(r);m[k]=(m[k]||0)+1});return m}
 function sum(a,f){return a.reduce(function(s,r){return s+(+r[f]||0)},0)}
-function render(){renderM();renderB();renderD();renderS();renderT();renderW();renderSR();renderL();return;
+function render(){renderM();renderB();renderD();renderS();renderT();renderW();renderSR();renderL();if($("#lb-bulan"))lbRender();return;
 $("#stats").innerHTML=[
 ["Kegiatan Turjawali",D.t.length,""],["Pelanggaran ditindak",sum(D.t,"tilang"),""],["Kejadian laka",D.l.length,""],
 ["Meninggal dunia",sum(D.l,"md"),"md"],["Luka berat",sum(D.l,"lb"),""],["Luka ringan",sum(D.l,"lr"),""],["Kerugian materiil",rp(sum(D.l,"rugi")),""]
@@ -293,7 +323,7 @@ var csv=[h.join(",")].concat(a.map(function(r){return h.map(function(k){return '
 $("#csvbox")&&$("#csvbox").remove();var ta=document.createElement("textarea");ta.id="csvbox";ta.value=csv;ta.rows=6;ta.setAttribute("aria-label","Hasil ekspor CSV");b.closest(".card").appendChild(ta);ta.select();
 try{document.execCommand("copy");toast("CSV disalin ke papan klip")}catch(x){toast("Salin CSV dari kotak di bawah")}}
 if(b.id==="reset"){if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Klik lagi untuk menghapus semua data";setTimeout(function(){b.dataset.c="";b.textContent="Kosongkan semua data"},4000);return}b.dataset.c="";b.textContent="Kosongkan semua data";D=EMPTY();save();render();toast("Semua data dikosongkan")}});
-function route(){var v=(location.hash||"#entri").slice(1);if(["entri","laporan","rekap","mingguan","bulanan","semester","tahunan"].indexOf(v)<0)v="entri";
+function route(){var v=(location.hash||"#entri").slice(1);if(["entri","laporan","rekap","mingguan","bulanan","lapbulanan","semester","tahunan"].indexOf(v)<0)v="entri";
 document.querySelectorAll(".view").forEach(function(s){s.classList.toggle("on",s.id==="v-"+v)});
 document.querySelectorAll("nav a").forEach(function(a){a.classList.toggle("on",a.dataset.v===v)})}
 function renderM(){var ym=$("#mb").value;if(!ym)return;var j=$("#mj").value,n=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate(),d;
@@ -324,7 +354,47 @@ ROWS(x[1]).forEach(function(s){if(s.h){h+='<tr><td>'+s.n+'</td><td colspan="6" c
 var a=msum(x[1],p,s.k),b=msum(x[1],ym,s.k);ta+=a;tb+=b;h+='<tr><td>'+s.n+'</td><td class="l"'+(s.sub?' style="padding-left:20px"':'')+'>'+s.t+'</td>'+trd(a,b)+'</tr>'});
 h+='<tr class="jm"><td colspan="2">JUMLAH</td>'+trd(ta,tb)+'</tr>'});
 $("#bx").innerHTML=h+'</tbody></table>'}
+
 $("#bb").addEventListener("change",renderB);
+// LAPORAN BULANAN: angka otomatis bersumber dari tabel entri yang sama dengan Rekap Bulanan.
+var LB_NAMES=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+function lbMonth(){return $("#lb-bulan").value}
+function lbKey(){return "satpjr-laporan-pendukung-"+lbMonth()}
+function lbEsc(v){return esc(v||"").replace(/\n/g,"<br>")}
+var LB_CACHE={};
+function lbNotes(){return LB_CACHE[lbMonth()]||{}}
+function lbFill(){var n=lbNotes(),f=$("#lb-form");[].forEach.call(f.elements,function(e){if(e.name&&Object.prototype.hasOwnProperty.call(n,e.name))e.value=n[e.name];else if(e.name==="tanggal")e.value=""})}
+function lbLoad(){var ym=lbMonth();if(!ym||!sb)return Promise.resolve();$("#lb-status").textContent="Memuat data pendukung...";return sb.from("laporan_bulanan").select("data").eq("bulan",ym).maybeSingle().then(function(r){if(r.error)throw r.error;LB_CACHE[ym]=r.data&&r.data.data||{};lbFill();lbRender();$("#lb-status").textContent="Data pendukung dimuat dari database."}).catch(function(){LB_CACHE[ym]=LB_CACHE[ym]||{};lbFill();$("#lb-status").textContent="Tabel laporan_bulanan belum tersedia. Jalankan file SQL pendamping satu kali di Supabase."})}
+function lbSave(){var f=$("#lb-form"),o={};[].forEach.call(f.elements,function(e){if(e.name)o[e.name]=e.value});if(!sb){$("#lb-status").textContent="Database belum terhubung.";return Promise.resolve()}return sb.from("laporan_bulanan").upsert({bulan:lbMonth(),data:o},{onConflict:"bulan"}).then(function(r){if(r.error)throw r.error;LB_CACHE[lbMonth()]=o;$("#lb-status").textContent="Data pendukung tersimpan di database.";toast("Data pendukung disimpan")}).catch(function(){ $("#lb-status").textContent="Gagal menyimpan. Pastikan SQL tabel laporan_bulanan sudah dijalankan."})}
+function lbTable(j,ym){var prev=pm(ym),rows=ROWS(j),a=0,b=0,h='<table class="rb" style="min-width:620px"><thead><tr><th>No</th><th>Sat / Induk</th><th>'+lab(prev)+'</th><th>'+lab(ym)+'</th><th>Selisih</th><th>Tren</th></tr></thead><tbody>';
+rows.forEach(function(r){if(r.h){h+='<tr><td>'+r.n+'</td><td class="l" colspan="5">'+esc(r.t)+'</td></tr>';return}var x=msum(j,prev,r.k),y=msum(j,ym,r.k),d=y-x;a+=x;b+=y;h+='<tr><td>'+r.n+'</td><td class="l">'+esc(r.t)+'</td><td>'+x+'</td><td>'+y+'</td><td>'+d+'</td><td>'+(d>0?'Naik':d<0?'Turun':'Tetap')+'</td></tr>'});
+h+='<tr class="jm"><td colspan="2">JUMLAH</td><td>'+a+'</td><td>'+b+'</td><td>'+(b-a)+'</td><td>'+(b>a?'Naik':b<a?'Turun':'Tetap')+'</td></tr></tbody></table>';return h}
+function lbSection(title,content){return '<h3 style="margin:18px 0 8px">'+title+'</h3>'+content}
+function lbRender(){var ym=lbMonth();if(!ym)return;var y=+ym.slice(0,4),m=+ym.slice(5)-1,n=lbNotes(),month=LB_NAMES[m].toUpperCase(),prev=pm(ym),total=0,totals={};
+JN.forEach(function(j){totals[j]=jtot(j,ym);total+=totals[j]});
+var intro='Laporan hasil pelaksanaan tugas Satuan PJR Ditlantas Polda Riau merupakan bentuk penggambaran pelaksanaan tugas, hasil yang telah dicapai dan hambatan yang dihadapi selama bulan '+month+' '+y+'.';
+var h='<div style="font-family:Arial,sans-serif;color:#111;line-height:1.55;max-width:950px;margin:auto">'+
+'<div style="text-align:center;font-weight:bold"><div>KEPOLISIAN NEGARA REPUBLIK INDONESIA</div><div>DAERAH RIAU</div><div>DIREKTORAT LALU LINTAS</div><br><h2>LAPORAN BULANAN</h2><h3>SATUAN PATROLI JALAN RAYA</h3><h3>DITLANTAS POLDA RIAU</h3><h3>BULAN '+month+' '+y+'</h3></div><hr>'+
+'<h3>I. PENDAHULUAN</h3><b>1. Umum</b><p>'+intro+'</p><b>2. Dasar</b><ol><li>Surat Keputusan Kapolri No. Pol.: Skep/380/III/1999 tanggal 31 Maret 1999 tentang Buku Petunjuk Lapangan Patroli Jalan Raya.</li><li>Surat Keputusan Kapolri No. Pol.: Kep/14/IX/2018 tanggal 21 September 2018 tentang Organisasi dan Tata Kerja Satuan-satuan Organisasi pada tingkat Polda.</li><li>Peraturan Kapolri Nomor 15 Tahun 2007 tentang Naskah Dinas di lingkungan Polri.</li><li>Rencana kerja Ditlantas Polda Riau dan program kegiatan Sat PJR tahun anggaran '+y+'.</li></ol><b>3. Maksud dan Tujuan</b><p>Laporan ini dimaksudkan untuk memberikan gambaran kepada pimpinan tentang pelaksanaan tugas, hasil yang dicapai, serta hambatan selama bulan '+month+' '+y+'. Tujuannya sebagai bahan analisa dan evaluasi pimpinan.</p><b>4. Ruang Lingkup</b><p>Meliputi pelaksanaan tugas pokok Satuan PJR Ditlantas Polda Riau selama bulan '+month+' '+y+'.</p>'+
+'<h3>II. PELAKSANAAN</h3><b>1. Bentuk Kegiatan</b><p>Pelaksanaan kegiatan meliputi pengaturan, penjagaan, patroli, pengawalan, penegakan hukum lalu lintas, serta TPTKP kecelakaan lalu lintas sesuai kebutuhan dan situasi di lapangan.</p><b>2. Bidang Pembinaan</b><p>'+lbEsc(n.pembinaan||'Belum diisi.')+'</p><b>3. Bidang Operasional</b>'+['Pengaturan','Penjagaan','Patroli','Pengawalan','TPTKP Laka Lantas'].map(function(j){return '<p><b>'+j+':</b> '+totals[j]+' kegiatan berdasarkan rekap aplikasi.</p>'}).join('')+
+'<b>4. Kerja Sama</b><p>'+lbEsc(n.kerjasama||'Belum diisi.')+'</p>'+
+'<h3>III. HASIL YANG DICAPAI</h3><p>Rekapitulasi kegiatan bulan '+month+' '+y+' dibandingkan dengan bulan sebelumnya ('+LB_NAMES[+prev.slice(5)-1]+' '+prev.slice(0,4)+') sebagai berikut.</p>'+
+JN.map(function(j){return lbSection(j.toUpperCase(),lbTable(j,ym))}).join('')+
+'<p><b>Jumlah seluruh kegiatan tercatat: '+total+' kegiatan.</b></p><b>Rekayasa Lalu Lintas</b><p>'+lbEsc(n.rekayasa||'Belum diisi.')+'</p><b>Dikmas Lantas</b><p>'+lbEsc(n.dikmas||'Belum diisi.')+'</p><b>Gangguan Kamtibmas / Kejadian Menonjol</b><p>'+lbEsc(n.gangguan||'Belum diisi.')+'</p>'+
+'<h3>IV. KENDALA</h3><p>'+lbEsc(n.kendala||'Belum diisi.')+'</p>'+
+'<h3>V. PENUTUP</h3><b>1. Kesimpulan</b><p>'+lbEsc(n.kesimpulan||'Belum diisi.')+'</p><b>2. Saran</b><p>'+lbEsc(n.saran||'Belum diisi.')+'</p><p>Demikian laporan bulanan ini disusun berdasarkan hasil pelaksanaan tugas Satuan PJR Ditlantas Polda Riau sebagai bahan masukan dan pertimbangan bagi pimpinan guna pengambilan kebijaksanaan lebih lanjut.</p>'+
+'<div style="margin:35px 0 0 auto;width:320px;text-align:center">Pekanbaru, '+lbEsc(n.tanggal||('.... '+LB_NAMES[m]+' '+y))+'<br>a.n. DIREKTUR LALU LINTAS POLDA RIAU<br><b>KASAT PJR</b><br><br><br><br><b>'+lbEsc(n.pejabat||'EKO BASKARA SAPUTRA, S.I.K.')+'</b><br>'+lbEsc(n.pangkat||'AKBP NRP 82071456')+'</div></div>';
+$("#lb-preview").innerHTML=h;
+}
+function lbExportWord(){lbRender();var body=$("#lb-preview").innerHTML,html='<!doctype html><html><head><meta charset="utf-8"><title>Laporan Bulanan Sat PJR</title><style>body{font-family:Arial,sans-serif;font-size:11pt;margin:2cm}table{border-collapse:collapse;width:100%;font-size:9pt}th,td{border:1px solid #333;padding:5px}th{text-align:center;background:#e8eef5}h3{page-break-after:avoid}</style></head><body>'+body+'</body></html>';var blob=new Blob(['\ufeff',html],{type:'application/msword'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='LAPORAN_BULANAN_SAT_PJR_'+lbMonth()+'.doc';a.click();setTimeout(function(){URL.revokeObjectURL(u)},3000);toast('Dokumen Word diunduh')}
+function lbPrint(){lbRender();var w=window.open('','_blank');if(!w){toast('Izinkan pop-up untuk mencetak laporan');return}w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Laporan Bulanan Sat PJR</title><style>body{font-family:Arial,sans-serif;font-size:11pt;margin:2cm;line-height:1.5}table{border-collapse:collapse;width:100%;font-size:9pt}th,td{border:1px solid #333;padding:5px}th{background:#e8eef5}h3{page-break-after:avoid}p,li{orphans:3;widows:3}@page{size:A4;margin:18mm}</style></head><body>'+$("#lb-preview").innerHTML+'</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},500)}
+(function(){var now=new Date(),ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');$("#lb-bulan").value=ym;lbFill();lbRender()})();
+$("#lb-bulan").addEventListener('change',function(){lbLoad()});
+$("#lb-refresh").addEventListener('click',lbRender);
+$("#lb-form").addEventListener('submit',function(e){e.preventDefault();lbSave().then(lbRender)});
+$("#lb-word").addEventListener('click',lbExportWord);
+$("#lb-pdf").addEventListener('click',lbPrint);
+
 $("#ed").value=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);$("#ed").addEventListener("change",renderD);$("#ej").addEventListener("change",renderD);
 function renderD(){var dt=$("#ed").value,j=$("#ej").value;if(!dt)return;var ym=dt.slice(0,7),di=+dt.slice(8)-1,t=0;HAS=false;
 $("#eh").textContent=j+" - "+tgl(dt);
@@ -497,7 +567,7 @@ function pg(){return sb.from("entri").select("tanggal,jenis,satuan,jumlah").orde
 r.data.forEach(function(x){var k=x.jenis+"|"+x.tanggal.slice(0,7)+"|"+x.satuan,a=m[k]||(m[k]=[]);for(var i=a.length;i<31;i++)a.push("");a[+x.tanggal.slice(8)-1]=x.jumlah});
 if(r.data.length===step){from+=step;return pg()}})}
 return pg().then(function(){D=EMPTY();D.m=m})}
-function enter(ses){$("#uem").textContent=ses.user.email;loadAll().then(function(){document.body.classList.add("in");render();window.scrollTo(0,0)}).catch(function(e){lerr("Login berhasil, tetapi data gagal dimuat"+(e&&e.message?" ("+e.message+")":"")+". Pastikan skrip SQL sudah dijalankan.")})}
+function enter(ses){$("#uem").textContent=ses.user.email;loadAll().then(function(){document.body.classList.add("in");render();lbLoad();window.scrollTo(0,0)}).catch(function(e){lerr("Login berhasil, tetapi data gagal dimuat"+(e&&e.message?" ("+e.message+")":"")+". Pastikan skrip SQL sudah dijalankan.")})}
 function leave(){document.body.classList.remove("in");D=EMPTY();$("#lp").value="";render()}
 $("#lf").addEventListener("submit",function(e){e.preventDefault();lerr("");if(!sb){lerr(CFGERR||"Aplikasi belum siap. Muat ulang halaman (Ctrl+F5)");return}
 sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lp").value}).then(function(r){if(r.error){lerr(/invalid login/i.test(r.error.message)?"Email atau kata sandi salah":"Gagal masuk: "+r.error.message);return}enter(r.data.session)}).catch(function(){lerr("Tidak dapat terhubung. Periksa koneksi internet")})});
@@ -517,7 +587,7 @@ if(typeof supabase!=="undefined")startAuth();
 else{var sc=document.createElement("script");sc.src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";sc.onload=startAuth;sc.onerror=function(){lerr("Pustaka Supabase gagal dimuat. Periksa koneksi internet atau pemblokir iklan lalu muat ulang.")};document.head.appendChild(sc)}};
 document.head.appendChild(cs);
 if("serviceWorker"in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
-window.addEventListener("hashchange",function(){route();renderB();renderD();renderS();renderT();renderW();renderM();renderSR();renderL()});route();render();
+window.addEventListener("hashchange",function(){route();renderB();renderD();renderS();renderT();renderW();renderM();renderSR();renderL();if($("#lb-bulan"))lbRender()});route();render();
 })();
 </script>
 </body>
