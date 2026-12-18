@@ -573,7 +573,7 @@ $("#lf").addEventListener("submit",function(e){e.preventDefault();lerr("");if(!s
 sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lp").value}).then(function(r){if(r.error){lerr(/invalid login/i.test(r.error.message)?"Email atau kata sandi salah":"Gagal masuk: "+r.error.message);return}enter(r.data.session)}).catch(function(){lerr("Tidak dapat terhubung. Periksa koneksi internet")})});
 $("#logout").addEventListener("click",function(){if(sb)sb.auth.signOut().then(leave);else leave()});
 var CFGERR="";
-function startAuth(){var u=typeof SUPA_URL==="undefined"?null:String(SUPA_URL).trim(),k=typeof SUPA_KEY==="undefined"?"":String(SUPA_KEY).trim();
+function startAuth(){ var u=typeof SUPA_URL==="undefined"?null:String(SUPA_URL).trim(), k=typeof SUPA_KEY==="undefined"?"":String(SUPA_KEY).trim();{var u=typeof SUPA_URL==="undefined"?null:String(SUPA_URL).trim(),k=typeof SUPA_KEY==="undefined"?"":String(SUPA_KEY).trim();
 if(u===null)CFGERR="File config.js tidak ditemukan. Unggah config.js ke repositori, satu folder dengan index.html.";
 else if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(u))CFGERR="SUPA_URL di config.js belum benar (terbaca: "+(u.length>60?u.slice(0,60)+"...":u)+"). Bentuknya https://xxxx.supabase.co";
 else if(/^sb_secret_/.test(k))CFGERR="Itu kunci RAHASIA. Pakai kunci anon (eyJ...) atau publishable (sb_publishable_...).";
