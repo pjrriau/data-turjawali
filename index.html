@@ -329,7 +329,7 @@ ROWS(j).forEach(function(s){if(!s.k)return;var a=D.m[j+"|"+ym+"|"+s.k]||[],r=0;f
 document.querySelectorAll(".ct").forEach(function(c,i){c.textContent=cs[i]});document.querySelector(".gt").textContent=g}
 $("#mb").value=today.slice(0,7);$("#bb").value=today.slice(0,7);
 var SH=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
-function msum(j,ym,k){return(D.m[j+"|"+ym+"|"+k]||[]).reduce(function(s,v){return s+(+v||0)},0)}
+function msum(j,ym,k){var t=(D.m[j+"|"+ym+"|"+k]||[]).reduce(function(s,v){return s+(+v||0)},0),o=((D.lap||{})["keg|"+ym]||{})[j+"|"+k];return t+(o&&o.all!==undefined?(+o.all||0):0)}
 function pm(ym){var y=+ym.slice(0,4),m=+ym.slice(5)-1;if(m<1){m=12;y--}return y+"-"+(m<10?"0":"")+m}
 function lab(ym){return SH[+ym.slice(5)-1]+"-"+ym.slice(2,4)}
 function trd(a,b){var d=b-a;return'<td>'+a+'</td><td>'+b+'</td><td>'+d+'</td><td>'+(a?Math.round(d/a*100)+"%":"-")+'</td><td><b>'+(d>0?"Naik":d<0?"Turun":"Tetap")+'</b></td>'}
