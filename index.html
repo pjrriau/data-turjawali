@@ -76,6 +76,9 @@ table.rk{min-width:1500px}
 table.rb{min-width:560px}
 .rb td.l{text-align:left}
 .sr tr:last-child td{font-weight:400;background:none}
+.eb input{width:54px}
+.eb td.rt{font-weight:600}
+.eb tr:last-child td{font-weight:400;background:none}
 .rb tr.jm td{font-weight:600;background:var(--bg)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--grid:#8a96a6}}
 :root[data-theme="dark"]{--grid:#8a96a6}
@@ -95,7 +98,9 @@ table.rb{min-width:560px}
   <p><span id="uem"></span> · <button class="ghost sm" id="logout" style="color:var(--brand-ink);border-color:var(--brand-ink)">Keluar</button></p>
   <nav>
     <a href="#entri" data-v="entri">Entri Harian</a>
+    <a href="#entbul" data-v="entbul">Entri Bulanan</a>
     <a href="#laporan" data-v="laporan">Laporan Pimpinan</a>
+    <a href="#lapbul" data-v="lapbul">Laporan Bulanan</a>
     
     
     <a href="#rekap" data-v="rekap">Rekap Harian</a>
@@ -229,6 +234,19 @@ table.rb{min-width:560px}
   <div id="pgs"></div>
   <div class="actions" style="margin-top:12px"><button class="ghost" id="pgadd">+ Tambah halaman kegiatan</button><button id="pgmk">Buat PDF</button><span id="pgst" style="font-size:13px;color:var(--muted)"></span></div></div>
 </section>
+<section class="view" id="v-entbul">
+  <div class="card"><h2>Entri bulanan untuk Laporan Bulanan</h2>
+  <div class="actions"><label>Bulan<input type="month" id="ebm"></label><label>Kelompok data<select id="ebd"></select></label><button id="ebs">Simpan</button><span id="ebt" style="font-size:13px;color:var(--muted)"></span></div>
+  <p class="note" id="ebn" style="margin-bottom:0">Isi angka total satu bulan untuk tiap satuan, lalu tekan Simpan. Baris Jumlah dan kolom JUMLAH dihitung otomatis. Data ini dipakai untuk mengisi tabel pada menu Laporan Bulanan.</p></div>
+  <div class="card"><div class="tw" id="ebg"></div></div>
+</section>
+<section class="view" id="v-lapbul">
+  <div class="card"><h2>Laporan Bulanan (Word)</h2>
+  <div class="actions"><label>Bulan laporan<input type="month" id="lbm"></label><button id="lbmk">Buat Laporan Bulanan</button><span id="lbst" style="font-size:13px;color:var(--muted)"></span></div>
+  <p class="note" style="margin-bottom:0">Menghasilkan file Word (.docx) sesuai format Laporan Bulanan SAT PJR. Angka kegiatan diambil otomatis dari Rekap Bulanan, dibandingkan dengan bulan sebelumnya. Tabel penindakan pelanggaran, anatomi laka lantas, rekayasa lalu lintas, dikmas, dan gangguan kamtibmas diisi dari menu Entri Bulanan.</p></div>
+  <div class="card"><h2>Data kegiatan yang akan dimasukkan</h2><div class="tw" id="lbp"></div></div>
+  <div class="card"><h2>Data entri bulanan</h2><div id="lbs"></div></div>
+</section>
 <p class="note">Data tersimpan di database dan hanya dapat dibuka setelah login.</p>
 </main>
 <div hidden><button id="expm"></button><button id="expb"></button><button id="exps"></button><button id="expt"></button><button id="expw"></button></div>
@@ -237,7 +255,7 @@ table.rb{min-width:560px}
 <script>
 (function(){
 var KEY="turjawali-laka-v2",D;
-function EMPTY(){return{t:[],l:[],m:{}}}
+function EMPTY(){return{t:[],l:[],m:{},lap:{}}}
 function rng(a){var r=[];for(var i=0;i<31;i++)r.push(a+i);return r}
 var SAT=[[1,"Pekanbaru"],[2,"Unit Wilayah"],[3,"Tol Permai"],[4,"Tol Pekbang"]];
 var UW=["Unit I","Unit II","Unit III","Unit IV","Unit V","Unit VI","Unit VII","Unit VIII","PosYan"];
@@ -266,7 +284,7 @@ function bars(el,map){var k=Object.keys(map),mx=Math.max.apply(null,k.map(functi
 $(el).innerHTML=k.length?k.map(function(x){return '<div class="bar"><span>'+esc(x)+'</span><i style="width:'+(map[x]/mx*100)+'%"></i><b>'+map[x]+'</b></div>'}).join(""):'<div class="empty">Belum ada data.</div>'}
 function count(a,f){var m={};a.forEach(function(r){var k=f(r);m[k]=(m[k]||0)+1});return m}
 function sum(a,f){return a.reduce(function(s,r){return s+(+r[f]||0)},0)}
-function render(){renderM();renderB();renderD();renderS();renderT();renderW();renderSR();renderL();return;
+function render(){renderM();renderB();renderD();renderS();renderT();renderW();renderSR();renderL();renderLB();renderEB();return;
 $("#stats").innerHTML=[
 ["Kegiatan Turjawali",D.t.length,""],["Pelanggaran ditindak",sum(D.t,"tilang"),""],["Kejadian laka",D.l.length,""],
 ["Meninggal dunia",sum(D.l,"md"),"md"],["Luka berat",sum(D.l,"lb"),""],["Luka ringan",sum(D.l,"lr"),""],["Kerugian materiil",rp(sum(D.l,"rugi")),""]
@@ -293,7 +311,7 @@ var csv=[h.join(",")].concat(a.map(function(r){return h.map(function(k){return '
 $("#csvbox")&&$("#csvbox").remove();var ta=document.createElement("textarea");ta.id="csvbox";ta.value=csv;ta.rows=6;ta.setAttribute("aria-label","Hasil ekspor CSV");b.closest(".card").appendChild(ta);ta.select();
 try{document.execCommand("copy");toast("CSV disalin ke papan klip")}catch(x){toast("Salin CSV dari kotak di bawah")}}
 if(b.id==="reset"){if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Klik lagi untuk menghapus semua data";setTimeout(function(){b.dataset.c="";b.textContent="Kosongkan semua data"},4000);return}b.dataset.c="";b.textContent="Kosongkan semua data";D=EMPTY();save();render();toast("Semua data dikosongkan")}});
-function route(){var v=(location.hash||"#entri").slice(1);if(["entri","laporan","rekap","mingguan","bulanan","semester","tahunan"].indexOf(v)<0)v="entri";
+function route(){var v=(location.hash||"#entri").slice(1);if(["entri","entbul","laporan","lapbul","rekap","mingguan","bulanan","semester","tahunan"].indexOf(v)<0)v="entri";
 document.querySelectorAll(".view").forEach(function(s){s.classList.toggle("on",s.id==="v-"+v)});
 document.querySelectorAll("nav a").forEach(function(a){a.classList.toggle("on",a.dataset.v===v)})}
 function renderM(){var ym=$("#mb").value;if(!ym)return;var j=$("#mj").value,n=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate(),d;
@@ -397,6 +415,71 @@ $("#pgadd").addEventListener("click",function(){PG.push({t:"",f:[]});renderPG()}
 $("#pgmk").addEventListener("click",function(){var st=$("#pgst");st.textContent="Membuat PDF...";$("#pgmk").disabled=true;
 buildLap().then(function(buf){var p=$("#lt").value.split("-");savePdf(buf,"LAPHAR_GIAT_SAT_PJR_"+p[2]+"-"+p[1]+"-"+p[0]+".pdf");st.textContent="PDF dibuat dan diunduh";toast("PDF dibuat")}).catch(function(){st.textContent="Gagal membuat PDF. Pastikan file tpl-*.jpg sudah ada di repositori dan internet aktif.";toast("Gagal membuat PDF")}).then(function(){$("#pgmk").disabled=false})});
 renderPG();
+var LAPDEF={"units":[["mako","MAKO PKU"],["u1","I"],["u2","II"],["u3","III"],["u4","IV"],["u5","V"],["u6","VI"],["u7","VII"],["u8","VIII"],["permai","TOL PERMAI"],["pekbang","TOL PEKBANG"],["pos","POS YAN"]],"ds":{"pnd":{"name":"Penindakan Pelanggaran Lalu Lintas","rows":[{"t":"h","l":"1. PELANGGARAN LALU LINTAS"},{"t":"i","k":"i01","id":"P1","l":"a. Tilang"},{"t":"i","k":"i02","id":"P2","l":"b. Teguran"},{"t":"s","id":"PS1","of":["i01","i02"]},{"t":"h","l":"2. JENIS PELANGGARAN LALU LINTAS"},{"t":"sub","l":"a. Roda-Dua (2)"},{"t":"i","k":"i03","id":"P3","l":"1) Kecepatan"},{"t":"i","k":"i04","id":"P4","l":"2) Helm"},{"t":"i","k":"i05","id":"P5","l":"3) Kelengkapan kendaraan"},{"t":"i","k":"i06","id":"P6","l":"4) Surat-surat"},{"t":"i","k":"i07","id":"P7","l":"5) Boncengan lebih dari satu (1) orang"},{"t":"i","k":"i08","id":"P8","l":"6) Marka / Rambu"},{"t":"i","k":"i09","id":"P9","l":"7) Melawan arus"},{"t":"i","k":"i10","id":"P10","l":"8) Lain-lain"},{"t":"s","id":"PS2","of":["i03","i04","i05","i06","i07","i08","i09","i10"]},{"t":"sub","l":"b.   Roda – Empat (4) dan Roda Enam (6)"},{"t":"i","k":"i11","id":"P11","l":"1) Kecepatan"},{"t":"i","k":"i12","id":"P12","l":"2) Safety Belt"},{"t":"i","k":"i13","id":"P13","l":"3) Kelengkapan kendaraan"},{"t":"i","k":"i14","id":"P14","l":"4) Surat-surat"},{"t":"i","k":"i15","id":"P15","l":"5) Muatan"},{"t":"i","k":"i16","id":"P16","l":"6) Marka / Rambu"},{"t":"i","k":"i17","id":"P17","l":"7) Melawan arus"},{"t":"i","k":"i18","id":"P18","l":"8) Berhenti di bahu jalan"},{"t":"i","k":"i19","id":"P19","l":"9) Lain-lain"},{"t":"s","id":"PS3","of":["i11","i12","i13","i14","i15","i16","i17","i18","i19"]},{"t":"h","l":"3. KENDARAAN YANG TERLIBAT PELANGGARAN"},{"t":"i","k":"i20","id":"P20","l":"a. Sepeda motor"},{"t":"i","k":"i21","id":"P21","l":"b. Mobil penumpang"},{"t":"i","k":"i22","id":"P22","l":"c. Mobil beban"},{"t":"i","k":"i23","id":"P23","l":"d. Bus"},{"t":"i","k":"i24","id":"P24","l":"e. Kendaraan tidak bermotor"},{"t":"s","id":"PS4","of":["i20","i21","i22","i23","i24"]},{"t":"h","l":"4. PROFESI PELAKU PELANGGARAN"},{"t":"i","k":"i25","id":"P25","l":"a. Pegawai Negeri sipil"},{"t":"i","k":"i26","id":"P26","l":"b. Karyawan / swasta"},{"t":"i","k":"i27","id":"P27","l":"c. Mahasiswa / pelajar"},{"t":"i","k":"i28","id":"P28","l":"d. Pengemudi"},{"t":"i","k":"i29","id":"P29","l":"e. TNI"},{"t":"i","k":"i30","id":"P30","l":"f. Polri"},{"t":"i","k":"i31","id":"P31","l":"g. Lain-lain"},{"t":"s","id":"PS5","of":["i25","i26","i27","i28","i29","i30","i31"]},{"t":"h","l":"5. USIA PELAKU PELANGGARAN"},{"t":"i","k":"i32","id":"P32","l":"a. < 17 Tahun"},{"t":"i","k":"i33","id":"P33","l":"b. 17-25 Tahun"},{"t":"i","k":"i34","id":"P34","l":"c. 26-45 Tahun"},{"t":"i","k":"i35","id":"P35","l":"d. 46-65 Tahun"},{"t":"i","k":"i36","id":"P36","l":"e. > 65 Tahun"},{"t":"s","id":"PS6","of":["i32","i33","i34","i35","i36"]},{"t":"h","l":"6. SIM PELAKU PELANGGARAN"},{"t":"i","k":"i37","id":"P37","l":"a. SIM A"},{"t":"i","k":"i38","id":"P38","l":"b. SIM A Umum"},{"t":"i","k":"i39","id":"P39","l":"c. SIM BI"},{"t":"i","k":"i40","id":"P40","l":"d. SIM BI Umum"},{"t":"i","k":"i41","id":"P41","l":"e. SIM BII"},{"t":"i","k":"i42","id":"P42","l":"f. SIM BII Umum"},{"t":"i","k":"i43","id":"P43","l":"g. SIM C"},{"t":"i","k":"i44","id":"P44","l":"h. SIM Tanpa SIM"},{"t":"s","id":"PS7","of":["i37","i38","i39","i40","i41","i42","i43","i44"]},{"t":"h","l":"7. LOKASI PELANGGARAN LALU LINTAS"},{"t":"i","k":"i45","id":"P45","l":"a. Jalan Nasional"},{"t":"i","k":"i46","id":"P46","l":"b. Jalan Provinsi"},{"t":"i","k":"i47","id":"P47","l":"c. Jalan Kabupaten/Kota"},{"t":"i","k":"i48","id":"P48","l":"d.Tol Permai"},{"t":"i","k":"i49","id":"P49","l":"e. Tol Pekbang"},{"t":"s","id":"PS8","of":["i45","i46","i47","i48","i49"]}]},"laka":{"name":"Anatomi Laka Lantas","rows":[{"t":"i","k":"i01","id":"L1","l":"a. Jumlah kejadian"},{"t":"i","k":"i02","id":"L2","l":"b. korban Meninggal Dunia"},{"t":"i","k":"i03","id":"L3","l":"c. Luka berat"},{"t":"i","k":"i04","id":"L4","l":"d. Luka ringan"},{"t":"i","k":"i05","id":"L5","l":"c. Kerugian mareriil"},{"t":"h","l":"2. PROFESI KORBAN KECELAKAAN LALU LINTAS"},{"t":"i","k":"i06","id":"L6","l":"a. PNS"},{"t":"i","k":"i07","id":"L7","l":"b. Karyawan / swasta"},{"t":"i","k":"i08","id":"L8","l":"c. Mahasiswa / pelajar"},{"t":"i","k":"i09","id":"L9","l":"d. Pengemudi"},{"t":"i","k":"i10","id":"L10","l":"e. TNI"},{"t":"i","k":"i11","id":"L11","l":"f. Polri"},{"t":"i","k":"i12","id":"L12","l":"g. Lain – lain"},{"t":"s","id":"LS1","of":["i06","i07","i08","i09","i10","i11","i12"]},{"t":"h","l":"3. USIA PELAKU LAKA LANTAS"},{"t":"i","k":"i13","id":"L13","l":"a. <16 tahun"},{"t":"i","k":"i14","id":"L14","l":"b. 17 – 20 tahun"},{"t":"i","k":"i15","id":"L15","l":"c. 21 – 30 tahun"},{"t":"i","k":"i16","id":"L16","l":"d. 31 – 50 tahun"},{"t":"i","k":"i17","id":"L17","l":"e. >50 tahun"},{"t":"s","id":"LS2","of":["i13","i14","i15","i16","i17"]},{"t":"h","l":"4. USIA KORBAN KECELAKAAN LALU LINTAS"},{"t":"i","k":"i18","id":"L18","l":"a. <9 tahun"},{"t":"i","k":"i19","id":"L19","l":"b. 10 – 15 tahun"},{"t":"i","k":"i20","id":"L20","l":"c. 16 – 30 tahun"},{"t":"i","k":"i21","id":"L21","l":"d. 31 – 40 tahun"},{"t":"i","k":"i22","id":"L22","l":"e. 41 – 50 tahun"},{"t":"i","k":"i23","id":"L23","l":"f. >50 tahun"},{"t":"s","id":"LS3","of":["i18","i19","i20","i21","i22","i23"]},{"t":"h","l":"5. KENDARAAN YANG TERLIBAT LAKA LANTAS"},{"t":"i","k":"i24","id":"L24","l":"a. Sepeda motor"},{"t":"i","k":"i25","id":"L25","l":"b. Mobil penumpang"},{"t":"i","k":"i26","id":"L26","l":"c. Mobil beban"},{"t":"i","k":"i27","id":"L27","l":"d. Bus"},{"t":"i","k":"i28","id":"L28","l":"e. Kendaraan khusus"},{"t":"i","k":"i29","id":"L29","l":"f. Kendaraan tdk bermotor"},{"t":"s","id":"LS4","of":["i24","i25","i26","i27","i28","i29"]},{"t":"h","l":"6. PELAKU LAKA LANTAS BERDASARKAN PROFESI"},{"t":"i","k":"i30","id":"L30","l":"a. PNS"},{"t":"i","k":"i31","id":"L31","l":"b. Karyawan / swasta"},{"t":"i","k":"i32","id":"L32","l":"c. Mahasiswa / pelajar"},{"t":"i","k":"i33","id":"L33","l":"d. Pengemudi"},{"t":"i","k":"i34","id":"L34","l":"e. TNI"},{"t":"i","k":"i35","id":"L35","l":"f. Polri"},{"t":"i","k":"i36","id":"L36","l":"g. Lain – lain"},{"t":"s","id":"LS5","of":["i30","i31","i32","i33","i34","i35","i36"]},{"t":"h","l":"7. LOKASI LAKA LANTAS"},{"t":"i","k":"i37","id":"L37","l":"a. Jalan tol"},{"t":"i","k":"i38","id":"L38","l":"b. Jalan Kolektor"},{"t":"i","k":"i39","id":"L39","l":"c. Jalan Lokal (jln pemukiman/ kawasan"},{"t":"s","id":"LS6","of":["i37","i38","i39"]},{"t":"h","l":"8. SIM PELAKU LAKA LANTAS"},{"t":"i","k":"i40","id":"L40","l":"a. SIM A"},{"t":"i","k":"i41","id":"L41","l":"b. SIM A UMUM"},{"t":"i","k":"i42","id":"L42","l":"c. SIM B I"},{"t":"i","k":"i43","id":"L43","l":"d. SIM B I UMUM"},{"t":"i","k":"i44","id":"L44","l":"e. SIM B II"},{"t":"i","k":"i45","id":"L45","l":"f. SIM B II UMUM"},{"t":"i","k":"i46","id":"L46","l":"g. SIM C"},{"t":"i","k":"i47","id":"L47","l":"h. TANPA SIM"},{"t":"s","id":"LS7","of":["i40","i41","i42","i43","i44","i45","i46","i47"]},{"t":"h","l":"9. WAKTU KEJADIAN KECELAKAAN LALU LINTAS"},{"t":"i","k":"i48","id":"L48","l":"a. 00.00 – 03.00"},{"t":"i","k":"i49","id":"L49","l":"b. 03.00 – 06.00"},{"t":"i","k":"i50","id":"L50","l":"c. 06.00 – 09.00"},{"t":"i","k":"i51","id":"L51","l":"d. 09.00 – 12.00"},{"t":"i","k":"i52","id":"L52","l":"e. 12.00 – 15.00"},{"t":"i","k":"i53","id":"L53","l":"f. 15.00 – 18.00"},{"t":"i","k":"i54","id":"L54","l":"g. 18.00 – 21.00"},{"t":"i","k":"i55","id":"L55","l":"h. 21.00 – 24.00"},{"t":"s","id":"LS8","of":["i48","i49","i50","i51","i52","i53","i54","i55"]}]},"rek":{"name":"Rekayasa Lalu Lintas","rows":[{"t":"i","k":"i01","id":"","l":"Jumlah kegiatan"}]},"dik":{"name":"Dikmas Lantas","rows":[{"t":"i","k":"i01","id":"","l":"Jumlah kegiatan"}]},"kam":{"name":"Gangguan Kamtibmas","rows":[{"t":"i","k":"i01","id":"","l":"Jumlah kegiatan"}]}},"trend":{"G":{"ds":"pnd","of":["i01","i02"],"units":["mako","u1","u2","u3","u4","u5","u6","u7","u8","permai","pekbang","pos"]},"H":{"ds":"rek","of":["i01"],"units":["mako","u1","u2","u3","u4","u5","u6","u7","u8","permai","pos"]},"I":{"ds":"dik","of":["i01"],"units":["mako","u1","u2","u3","u4","u5","u6","u7","u8","permai","pekbang","pos"]},"J":{"ds":"kam","of":["i01"],"units":["mako","u1","u2","u3","u4","u5","u6","u7","u8","permai","pos"]}}};
+var LAPERR="",EBDIRTY=false;
+function lapKey(ds,ym){return ds+"|"+ym}
+function lapVal(ds,ym,item,u){var o=((D.lap||{})[lapKey(ds,ym)]||{})[item];return o&&o[u]!==undefined?(+o[u]||0):0}
+function loadLap(){var from=0,step=1000,m={};
+function pg(){return sb.from("laporan_data").select("bulan,dataset,item,unit,nilai").order("bulan").order("dataset").order("item").order("unit").range(from,from+step-1).then(function(r){if(r.error)throw r.error;
+r.data.forEach(function(x){var k=lapKey(x.dataset,x.bulan),o=m[k]||(m[k]={}),it=o[x.item]||(o[x.item]={});it[x.unit]=x.nilai});
+if(r.data.length===step){from+=step;return pg()}})}
+return pg().then(function(){D.lap=m;LAPERR=""}).catch(function(e){D.lap={};LAPERR=(e&&e.message)||"gagal memuat"})}
+function lapFill(ym,map){var U=LAPDEF.units.map(function(u){return u[0]});
+["pnd","laka"].forEach(function(ds){LAPDEF.ds[ds].rows.forEach(function(r){
+if(r.t==="i"){var t=0;U.forEach(function(u){var v=lapVal(ds,ym,r.k,u);t+=v;map["{{"+r.id+u+"}}"]=v?fmt(v):""});map["{{"+r.id+"t}}"]=fmt(t)}
+else if(r.t==="s"){var tt=0;U.forEach(function(u){var v=0;r.of.forEach(function(k){v+=lapVal(ds,ym,k,u)});tt+=v;map["{{"+r.id+u+"}}"]=fmt(v)});map["{{"+r.id+"t}}"]=fmt(tt)}})});
+var p=pm(ym);Object.keys(LAPDEF.trend).forEach(function(code){var t=LAPDEF.trend[code],tp=0,tc=0;
+t.units.forEach(function(u,i){var a=0,b=0;t.of.forEach(function(k){a+=lapVal(t.ds,p,k,u);b+=lapVal(t.ds,ym,k,u)});tp+=a;tc+=b;lbPut(map,code+(i+1),a,b)});lbPut(map,code+"T",tp,tc)})}
+function renderEB(){var sel=$("#ebd");if(!sel.options.length)Object.keys(LAPDEF.ds).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=LAPDEF.ds[k].name;sel.appendChild(o)});
+var ym=$("#ebm").value,ds=sel.value;if(!ym||!ds)return;var df=LAPDEF.ds[ds],U=LAPDEF.units,vals=(D.lap||{})[lapKey(ds,ym)]||{},nc=U.length+3;
+var h='<table class="rk rb eb" style="min-width:'+(270+U.length*64)+'px"><thead><tr><th>NO</th><th>URAIAN</th>'+U.map(function(u){return'<th>'+u[1]+'</th>'}).join("")+'<th>JUMLAH</th></tr></thead><tbody>';
+df.rows.forEach(function(r){
+if(r.t==="h")h+='<tr><td colspan="'+nc+'" class="l"><b>'+esc(r.l)+'</b></td></tr>';
+else if(r.t==="sub")h+='<tr><td></td><td colspan="'+(nc-1)+'" class="l"><i>'+esc(r.l)+'</i></td></tr>';
+else if(r.t==="i")h+='<tr><td></td><td class="l">'+esc(r.l)+'</td>'+U.map(function(u){var v=(vals[r.k]||{})[u[0]];return'<td><input type="number" min="0" data-i="'+r.k+'" data-u="'+u[0]+'" aria-label="'+esc(r.l)+' '+u[1]+'" value="'+(v===undefined?"":v)+'"></td>'}).join("")+'<td class="rt" data-it="'+r.k+'"></td></tr>';
+else h+='<tr class="jm"><td></td><td class="l">Jumlah</td>'+U.map(function(u){return'<td data-sc="'+r.id+'.'+u[0]+'"></td>'}).join("")+'<td data-sc="'+r.id+'.t"></td></tr>'});
+$("#ebg").innerHTML=h+'</tbody></table>';EBDIRTY=false;ebCalc();
+var es=$("#ebt");es.style.color="";es.textContent=Object.keys(vals).length?"Data bulan ini sudah tersimpan":"Belum ada data tersimpan untuk bulan ini";
+$("#ebn").style.color=LAPERR?"var(--bad)":"";if(LAPERR)$("#ebn").textContent="Tabel database data bulanan belum siap ("+LAPERR+"). Jalankan skrip supabase-laporan.sql di Supabase, lalu muat ulang halaman."}
+function ebCalc(){var ds=$("#ebd").value,df=LAPDEF.ds[ds],U=LAPDEF.units,g={};
+document.querySelectorAll("#ebg input").forEach(function(x){g[x.dataset.i+"."+x.dataset.u]=x.value===""?0:(+x.value||0)});
+var q=function(a){return document.querySelector('[data-sc="'+a+'"]')};
+df.rows.forEach(function(r){if(r.t==="i"){var t=0;U.forEach(function(u){t+=g[r.k+"."+u[0]]||0});var c=document.querySelector('[data-it="'+r.k+'"]');if(c)c.textContent=t}
+else if(r.t==="s"){var tt=0;U.forEach(function(u){var v=0;r.of.forEach(function(k){v+=g[k+"."+u[0]]||0});tt+=v;q(r.id+"."+u[0]).textContent=v});q(r.id+".t").textContent=tt}})}
+function saveEB(){var ym=$("#ebm").value,ds=$("#ebd").value;if(!ym||!ds||!sb)return;var key=lapKey(ds,ym),old=(D.lap||{})[key]||{},up=[],del={},nv={};
+document.querySelectorAll("#ebg input").forEach(function(x){var it=x.dataset.i,u=x.dataset.u;
+if(x.value!==""){var n=Math.max(0,Math.floor(+x.value));up.push({bulan:ym,dataset:ds,item:it,unit:u,nilai:n});(nv[it]=nv[it]||{})[u]=n}
+else if(old[it]&&old[it][u]!==undefined){(del[it]=del[it]||[]).push(u)}});
+$("#ebs").disabled=true;
+Promise.resolve(up.length?sb.from("laporan_data").upsert(up,{onConflict:"bulan,dataset,item,unit"}):{}).then(function(r){if(r&&r.error)throw r.error;var ch=Promise.resolve();
+Object.keys(del).forEach(function(it){ch=ch.then(function(){return sb.from("laporan_data").delete().eq("bulan",ym).eq("dataset",ds).eq("item",it).in("unit",del[it])}).then(function(r){if(r&&r.error)throw r.error})});return ch}).then(function(){
+D.lap=D.lap||{};D.lap[key]=nv;EBDIRTY=false;var es=$("#ebt");es.style.color="";es.textContent="Tersimpan di database: "+LAPDEF.ds[ds].name;toast("Data tersimpan");renderLB()}).catch(function(){toast("Gagal menyimpan. Pastikan skrip supabase-laporan.sql sudah dijalankan")}).then(function(){$("#ebs").disabled=false})}
+$("#ebm").value=pm(today.slice(0,7));$("#ebm").addEventListener("change",renderEB);$("#ebd").addEventListener("change",renderEB);$("#ebs").addEventListener("click",saveEB);
+$("#ebg").addEventListener("input",function(e){if(!e.target.dataset.i)return;ebCalc();EBDIRTY=true;var es=$("#ebt");es.textContent="Ada perubahan yang belum disimpan";es.style.color="var(--bad)"});
+var JSZP="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+function fmt(n){return Number(n).toLocaleString("id-ID")}
+function cap(b){return b.charAt(0)+b.slice(1).toLowerCase()}
+function lbSpec(){var std=[["Pekanbaru"],["UW Unit I"],["UW Unit II"],["UW Unit III"],["UW Unit IV"],["UW Unit V"],["UW Unit VI"],["UW Unit VII"],["UW Unit VIII"],["Tol Permai"],["Tol Pekbang"],["UW PosYan"]],pat=std.slice();pat[0]=["Pekanbaru R2","Pekanbaru R4"];
+return[["A","Pengaturan",std,"Pengaturan"],["B","Penjagaan",std,"Penjagaan"],["C","Patroli",pat,"Patroli"],["D","Pengawalan",[["VVIP"],["VIP"],["Yanmas"]],"Pengawalan"],["E","TPTKP Laka Lantas",[["Pekanbaru"],["Unit Wilayah"]],"TPTKP (bukan jalan tol)"],["F","TPTKP Laka Lantas",[["Tol Permai"],["Tol Pekbang"]],"Laka lantas (jalan tol)"]]}
+function lbPut(o,pre,a,b){var d=b-a;o["{{"+pre+"p}}"]=fmt(a);o["{{"+pre+"c}}"]=fmt(b);o["{{"+pre+"a}}"]=fmt(d);o["{{"+pre+"s}}"]=a?Math.round(d/a*100)+"%":"-";o["{{"+pre+"k}}"]=d>0?"Naik":d<0?"Turun":"Tetap"}
+function lbData(ym){var p=pm(ym),out={},tot={};
+lbSpec().forEach(function(s){var tp=0,tc=0;
+s[2].forEach(function(keys,i){var a=0,b=0;keys.forEach(function(k){a+=msum(s[1],p,k);b+=msum(s[1],ym,k)});tp+=a;tc+=b;lbPut(out,s[0]+(i+1),a,b)});
+lbPut(out,s[0]+"T",tp,tc);tot[s[0]]=[tp,tc]});
+out.__tot=tot;return out}
+function renderLB(){var ym=$("#lbm").value;if(!ym)return;var p=pm(ym),d=lbData(ym),h='<table class="rk rb" style="min-width:560px"><thead><tr><th>NO</th><th>KEGIATAN</th><th>'+lab(p)+'</th><th>'+lab(ym)+'</th><th>ANGKA</th><th>%</th><th>KET</th></tr></thead><tbody>';
+lbSpec().forEach(function(s,i){h+='<tr><td>'+(i+1)+'</td><td class="l">'+s[3]+'</td><td>'+d["{{"+s[0]+"Tp}}"]+'</td><td>'+d["{{"+s[0]+"Tc}}"]+'</td><td>'+d["{{"+s[0]+"Ta}}"]+'</td><td>'+d["{{"+s[0]+"Ts}}"]+'</td><td><b>'+d["{{"+s[0]+"Tk}}"]+'</b></td></tr>'});
+$("#lbp").innerHTML=h+'</tbody></table>';var st='';Object.keys(LAPDEF.ds).forEach(function(k){var o=(D.lap||{})[lapKey(k,ym)]||{},n=0;Object.keys(o).forEach(function(i){n+=Object.keys(o[i]).length});st+='<div>'+esc(LAPDEF.ds[k].name)+': <b>'+(n?'terisi ('+n+' isian)':'belum diisi')+'</b></div>'});$("#lbs").innerHTML=st+(LAPERR?'<p class="note" style="color:var(--bad)">Data bulanan belum bisa dimuat ('+esc(LAPERR)+'). Jalankan skrip supabase-laporan.sql di Supabase.</p>':'')}
+function buildLapbul(ym){return lib(JSZP).then(function(){return fetch("tpl-lapbul.docx")}).then(function(r){if(!r.ok)throw new Error("tpl");return r.arrayBuffer()}).then(function(buf){return JSZip.loadAsync(buf)}).then(function(z){
+return z.file("word/document.xml").async("string").then(function(x){
+var B=BLN[+ym.slice(5)-1],now=new Date(),map=lbData(ym);delete map.__tot;lapFill(ym,map);
+map["{{PREV}}"]=lab(pm(ym));map["{{CUR}}"]=lab(ym);map["{{BULAN}}"]=B;map["{{Bulan}}"]=cap(B);map["{{TAHUN}}"]=ym.slice(0,4);map["{{TANGGAL}}"]=now.getDate()+" "+cap(BLN[now.getMonth()])+" "+now.getFullYear();
+x=x.replace(/\{\{[A-Za-z0-9]+\}\}/g,function(k){return k in map?map[k]:""});
+z.file("word/document.xml",x);
+return z.generateAsync({type:"arraybuffer",compression:"DEFLATE"})})})}
+$("#lbm").value=pm(today.slice(0,7));$("#lbm").addEventListener("change",renderLB);
+$("#lbmk").addEventListener("click",function(){var ym=$("#lbm").value,st=$("#lbst");if(!ym)return;st.textContent="Membuat laporan...";$("#lbmk").disabled=true;
+buildLapbul(ym).then(function(buf){var bl=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}),u=URL.createObjectURL(bl),a=document.createElement("a");a.href=u;a.download="LAPBUL_SAT_PJR_POLDA_RIAU_"+BLN[+ym.slice(5)-1]+"_"+ym.slice(0,4)+".docx";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);st.textContent="Laporan dibuat dan diunduh";toast("Laporan dibuat")}).catch(function(){st.textContent="Gagal membuat laporan. Pastikan file tpl-lapbul.docx sudah ada di repositori dan internet aktif.";toast("Gagal membuat laporan")}).then(function(){$("#lbmk").disabled=false})});
 var DIRTY=false,HAS=false;
 function markDirty(){DIRTY=true;var s=0;document.querySelectorAll("#ex input").forEach(function(x){s+=+x.value||0});$("#et").textContent=s;var es=$("#estat");es.textContent="Ada perubahan yang belum disimpan";es.style.color="var(--bad)"}
 function saveE(){var dt=$("#ed").value,j=$("#ej").value;if(!dt||!sb)return;var di=+dt.slice(8)-1,ym=dt.slice(0,7),up=[],del=[],ins=[].slice.call(document.querySelectorAll("#ex input"));
@@ -497,7 +580,7 @@ function pg(){return sb.from("entri").select("tanggal,jenis,satuan,jumlah").orde
 r.data.forEach(function(x){var k=x.jenis+"|"+x.tanggal.slice(0,7)+"|"+x.satuan,a=m[k]||(m[k]=[]);for(var i=a.length;i<31;i++)a.push("");a[+x.tanggal.slice(8)-1]=x.jumlah});
 if(r.data.length===step){from+=step;return pg()}})}
 return pg().then(function(){D=EMPTY();D.m=m})}
-function enter(ses){$("#uem").textContent=ses.user.email;loadAll().then(function(){document.body.classList.add("in");render();window.scrollTo(0,0)}).catch(function(e){lerr("Login berhasil, tetapi data gagal dimuat"+(e&&e.message?" ("+e.message+")":"")+". Pastikan skrip SQL sudah dijalankan.")})}
+function enter(ses){$("#uem").textContent=ses.user.email;loadAll().then(function(){return loadLap()}).then(function(){document.body.classList.add("in");render();window.scrollTo(0,0)}).catch(function(e){lerr("Login berhasil, tetapi data gagal dimuat"+(e&&e.message?" ("+e.message+")":"")+". Pastikan skrip SQL sudah dijalankan.")})}
 function leave(){document.body.classList.remove("in");D=EMPTY();$("#lp").value="";render()}
 $("#lf").addEventListener("submit",function(e){e.preventDefault();lerr("");if(!sb){lerr(CFGERR||"Aplikasi belum siap. Muat ulang halaman (Ctrl+F5)");return}
 sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lp").value}).then(function(r){if(r.error){lerr(/invalid login/i.test(r.error.message)?"Email atau kata sandi salah":"Gagal masuk: "+r.error.message);return}enter(r.data.session)}).catch(function(){lerr("Tidak dapat terhubung. Periksa koneksi internet")})});
@@ -517,7 +600,7 @@ if(typeof supabase!=="undefined")startAuth();
 else{var sc=document.createElement("script");sc.src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";sc.onload=startAuth;sc.onerror=function(){lerr("Pustaka Supabase gagal dimuat. Periksa koneksi internet atau pemblokir iklan lalu muat ulang.")};document.head.appendChild(sc)}};
 document.head.appendChild(cs);
 if("serviceWorker"in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
-window.addEventListener("hashchange",function(){route();renderB();renderD();renderS();renderT();renderW();renderM();renderSR();renderL()});route();render();
+window.addEventListener("hashchange",function(){route();renderB();renderD();renderS();renderT();renderW();renderM();renderSR();renderL();renderLB();renderEB()});route();render();
 })();
 </script>
 </body>
